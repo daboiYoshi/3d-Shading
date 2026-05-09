@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Shading Test</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', sans-serif; background: #111; color: white; }
+        
+        /* Sidebar Styling - Now Anchored Left */
+        #ui-sidebar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 250px;
+            height: 100%;
+            background: #4B90E2; /* Solid Blue */
+            transition: transform 0.3s ease-in-out;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 5px 0 15px rgba(0,0,0,0.3);
+        }
+
+        /* Minimize/Maximize Tab - Now on the right edge of the sidebar */
+        #toggle-tab {
+            position: absolute;
+            right: -40px; 
+            top: 50%;
+            transform: translateY(-50%);
+            width: 40px;
+            height: 60px;
+            background: #4B90E2;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 0 8px 8px 0; /* Rounded on the right side */
+            font-size: 20px;
+            font-weight: bold;
+            color: white;
+        }
+
+        #ui-content {
+            padding: 25px;
+            overflow-y: auto;
+        }
+
+        /* Slide classes for Left Side */
+        .ui-closed { transform: translateX(-100%); }
+
+        /* Typography & Inputs */
+        h3 { margin-top: 0; border-bottom: 2px solid rgba(255,255,255,0.3); padding-bottom: 10px; color: white; }
+        .control-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 8px; font-size: 0.8em; color: white; font-weight: bold; text-transform: uppercase; }
+        
+        button {
+            width: 100%;
+            padding: 12px;
+            background: #2c3e50;
+            border: none;
+            color: white;
+            cursor: pointer;
+            border-radius: 6px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            transition: background 0.2s;
+        }
+        button:hover { background: #1a252f; }
+        
+        select, input[type=color], input[type=range] { 
+            width: 100%; 
+            padding: 8px; 
+            background: white; 
+            color: #333; 
+            border: none;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        
+        .hint { font-size: 0.8em; color: rgba(255,255,255,0.9); margin-top: 20px; line-height: 1.5; }
+    </style>
+</head>
+<body>
+
+<div id="ui-sidebar">
+    <div id="toggle-tab">←</div>
+    <div id="ui-content">
+        <h3>3D Shading Test</h3>
+        
+        <div class="control-group">
+            <label>Object Type</label>
+            <select id="objectSelector">
+                <option value="sphere">Sphere</option>
+                <option value="cube">Cube</option>
+                <option value="pyramid">Pyramid</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label>Object Color</label>
+            <input type="color" id="colorPicker" value="#808080">
+        </div>
+
+        <div class="control-group">
+            <label>Light Intensity</label>
+            <input type="range" id="intensitySlider" min="0" max="10" step="0.1" value="1">
+        </div>
+
+        <button id="modeToggle">Night Mode</button>
+        <button id="resetZoom">Reset View</button>
+
+        <div class="hint">
+            <b>CONTROLS:</b><br>
+            • Drag: Rotate Object<br>
+            • Scroll: Zoom In/Out<br>
+            • Arrow: Minimize Menu
+        </div>
+    </div>
+</div>
+
+<script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+</script>
+
+<script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // --- Scene Setup ---
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87ceeb); 
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    document.body.appendChild(renderer.domElement);
+
+    const defaultCamPos = { x: 0, y: 1, z: 5 };
+    camera.position.set(defaultCamPos.x, defaultCamPos.y, defaultCamPos.z);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true; 
+
+    // --- Lighting ---
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+    scene.add(ambientLight);
+
+    const sunLight = new THREE.DirectionalLight(0xffffff, 1);
+    sunLight.position.set(5, 10, 7);
+    sunLight.castShadow = true;
+    scene.add(sunLight);
+
+    const spotLight = new THREE.SpotLight(0xffffff, 0);
+    spotLight.position.set(0, 5, 5);
+    spotLight.castShadow = true;
+    scene.add(spotLight);
+
+    // --- Objects ---
+    const material = new THREE.MeshStandardMaterial({ color: 0x808080, roughness: 0.4, metalness: 0.1 });
+    
+    const geometries = {
+        sphere: new THREE.SphereGeometry(1, 64, 64),
+        cube: new THREE.BoxGeometry(1.5, 1.5, 1.5),
+        pyramid: new THREE.ConeGeometry(1, 1.5, 4)
+    };
+
+    let currentMesh = new THREE.Mesh(geometries.sphere, material);
+    currentMesh.castShadow = true;
+    currentMesh.receiveShadow = true;
+    scene.add(currentMesh);
+
+    // --- UI Logic ---
+    const sidebar = document.getElementById('ui-sidebar');
+    const toggleTab = document.getElementById('toggle-tab');
+    const modeBtn = document.getElementById('modeToggle');
+    const intensitySlider = document.getElementById('intensitySlider');
+    const objectSelector = document.getElementById('objectSelector');
+    const colorPicker = document.getElementById('colorPicker');
+    const resetBtn = document.getElementById('resetZoom');
+
+    // Menu Toggle Logic for Left Sidebar
+    toggleTab.addEventListener('click', () => {
+        sidebar.classList.toggle('ui-closed');
+        // If closed, show arrow pointing right to open. If open, show arrow pointing left to close.
+        toggleTab.innerText = sidebar.classList.contains('ui-closed') ? "→" : "←";
+    });
+
+    let isNight = false;
+    modeBtn.addEventListener('click', () => {
+        isNight = !isNight;
+        if (isNight) {
+            scene.background = new THREE.Color(0x020202);
+            sunLight.intensity = 0;
+            spotLight.intensity = intensitySlider.value * 2;
+            modeBtn.innerText = "Day Mode";
+        } else {
+            scene.background = new THREE.Color(0x87ceeb);
+            sunLight.intensity = intensitySlider.value;
+            spotLight.intensity = 0;
+            modeBtn.innerText = "Night Mode";
+        }
+    });
+
+    intensitySlider.addEventListener('input', (e) => {
+        const val = parseFloat(e.target.value);
+        if (isNight) spotLight.intensity = val * 2;
+        else sunLight.intensity = val;
+    });
+
+    colorPicker.addEventListener('input', (e) => {
+        currentMesh.material.color.set(e.target.value);
+    });
+
+    objectSelector.addEventListener('change', (e) => {
+        currentMesh.geometry = geometries[e.target.value];
+    });
+
+    resetBtn.addEventListener('click', () => {
+        camera.position.set(defaultCamPos.x, defaultCamPos.y, defaultCamPos.z);
+        controls.target.set(0, 0, 0);
+        controls.update();
+    });
+
+    function animate() {
+        requestAnimationFrame(animate);
+        controls.update();
+        renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+</script>
+
+</body>
+</html>
